@@ -1,0 +1,33 @@
+"""Centralized logging configuration for OrderFlow."""
+
+import logging
+import sys
+
+
+LOG_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
+DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def setup_logging(log_level: str = "INFO") -> None:
+    """Configure root and framework loggers with consistent formatting."""
+    numeric_level = getattr(logging, log_level.upper(), logging.INFO)
+
+    formatter = logging.Formatter(fmt=LOG_FORMAT, datefmt=DATE_FORMAT)
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setFormatter(formatter)
+
+    root_logger = logging.getLogger()
+    root_logger.setLevel(numeric_level)
+    root_logger.handlers.clear()
+    root_logger.addHandler(stream_handler)
+
+    # Align uvicorn loggers with the root handler to avoid duplicate output
+    for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        framework_logger = logging.getLogger(logger_name)
+        framework_logger.handlers.clear()
+        framework_logger.setLevel(numeric_level)
+        framework_logger.propagate = True
+
+    # Reduce SQLAlchemy engine noise unless DEBUG is explicitly requested
+    sqlalchemy_logger = logging.getLogger("sqlalchemy.engine")
+    sqlalchemy_logger.setLevel(logging.INFO if numeric_level == logging.DEBUG else logging.WARNING)
